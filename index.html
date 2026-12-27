@@ -60,7 +60,16 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
     let width, height;
-    function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+
+    // Учёт плотности пикселей экрана (Retina/HD) для идеальной чёткости
+    function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
     window.addEventListener('resize', resize);
     resize();
 
@@ -77,8 +86,8 @@
             for (let i = 0; i < k; i++) {
                 let phi = (2 * Math.PI * i / k) + layerIdx * 0.15;
                 let tilt = 0.1 + (0.25 + layerIdx * 0.22) * bloomProgress;
-                for (let u = 0; u <= 1; u += 0.06) {
-                    for (let v = -1; v <= 1; v += 0.16) {
+                for (let u = 0; u <= 1; u += 0.065) {
+                    for (let v = -1; v <= 1; v += 0.17) {
                         let petalLen = (85 + layerIdx * 38) * bloomProgress;
                         let petalWidth = Math.sin(Math.PI * u) * (35 + layerIdx * 14) * bloomProgress;
                         let lx = u * petalLen;
@@ -92,7 +101,7 @@
                         let y = (height / 2 - 45) + ry * scale;
                         let isCenter = u < 0.22 && layerIdx === 0;
                         let shade = 0.5 + 0.5 * Math.sin(u * Math.PI) - Math.abs(v) * 0.3;
-                        points.push({ x, y, z: rz, isCenter, shade: Math.max(0.2, Math.min(1, shade)), charIdx: Math.floor(Math.abs(rx + ry) / 8) % WORD.length });
+                        points.push({ x, y, z: rz, isCenter, shade: Math.max(0.25, Math.min(1, shade)), charIdx: Math.floor(Math.abs(rx + ry) / 8) % WORD.length });
                     }
                 }
             }
@@ -103,9 +112,9 @@
     function render() {
         let now = performance.now();
         let t = ((now - startTime) / 1000) % 14;
-        ctx.fillStyle = 'rgba(5, 5, 5, 0.35)';
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.55)';
         ctx.fillRect(0, 0, width, height);
-        ctx.font = 'bold 9px monospace';
+        ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
 
         if (t < 9.5) {
@@ -114,13 +123,13 @@
             let pts = generateFlowerPoints(bloom);
             pts.forEach(p => {
                 if (p.isCenter) {
-                    ctx.fillStyle = `rgba(255, 220, 80, ${p.shade})`;
-                    ctx.shadowColor = '#ffaa00'; ctx.shadowBlur = 8;
+                    ctx.fillStyle = `rgba(255, 225, 90, ${p.shade})`;
+                    ctx.shadowColor = '#ffaa00'; ctx.shadowBlur = 3;
                 } else {
-                    ctx.fillStyle = `rgb(${Math.floor(255 * p.shade)}, ${Math.floor(65 * p.shade)}, ${Math.floor(145 * p.shade)})`;
-                    ctx.shadowColor = '#ff2a85'; ctx.shadowBlur = 4;
+                    ctx.fillStyle = `rgb(${Math.floor(255 * p.shade)}, ${Math.floor(75 * p.shade)}, ${Math.floor(155 * p.shade)})`;
+                    ctx.shadowColor = '#ff2a85'; ctx.shadowBlur = 2;
                 }
-                ctx.fillText(WORD.charAt(p.charIdx), p.x, p.y);
+                ctx.fillText(WORD.charAt(p.charIdx), Math.round(p.x), Math.round(p.y));
             });
             ctx.shadowBlur = 0;
             if (t > 9.3 && particles.length === 0) {
@@ -130,8 +139,8 @@
             particles.forEach(p => {
                 p.x += p.vx; p.y += p.vy; p.alpha -= 0.008;
                 if (p.alpha > 0) {
-                    ctx.fillStyle = p.isCenter ? `rgba(255, 220, 80, ${p.alpha})` : `rgba(255, 80, 150, ${p.alpha})`;
-                    ctx.fillText(WORD.charAt(p.charIdx), p.x, p.y);
+                    ctx.fillStyle = p.isCenter ? `rgba(255, 225, 90, ${p.alpha})` : `rgba(255, 85, 155, ${p.alpha})`;
+                    ctx.fillText(WORD.charAt(p.charIdx), Math.round(p.x), Math.round(p.y));
                 }
             });
         }
