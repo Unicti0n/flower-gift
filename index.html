@@ -1,1 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>для тебя 🌸</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background-color: #050505;
+            color: #fff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            user-select: none;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        .code-window {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            max-width: 420px;
+            background: rgba(22, 22, 26, 0.9);
+            border: 1px solid #333;
+            border-radius: 12px;
+            padding: 10px 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            backdrop-filter: blur(8px);
+            z-index: 10;
+        }
+        .window-header { display: flex; align-items: center; margin-bottom: 8px; font-size: 12px; color: #888; }
+        .dots { display: flex; gap: 6px; margin-right: 12px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot.red { background: #ff5f56; }
+        .dot.yellow { background: #ffbd2e; }
+        .dot.green { background: #27c93f; }
+        .code-content { font-size: 11px; line-height: 1.4; color: #d4d4d4; white-space: pre; overflow: hidden; height: 75px; }
+        .kw { color: #ff79c6; } .fn { color: #50fa7b; } .num { color: #bd93f9; } .str { color: #f1fa8c; }
+    </style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div class="code-window">
+    <div class="window-header">
+        <div class="dots"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div>
+        <span>bloom.py — main()</span>
+    </div>
+    <div class="code-content" id="codeBox"></div>
+</div>
+<script>
+    if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+    }
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+    function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const WORD = "для тебя ";
+    const LAYERS = new Array(5, 8, 12);
+    let particles = new Array();
+    let startTime = performance.now();
+
+    function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+
+    function generateFlowerPoints(bloomProgress) {
+        let points = new Array();
+        LAYERS.forEach((k, layerIdx) => {
+            for (let i = 0; i < k; i++) {
+                let phi = (2 * Math.PI * i / k) + layerIdx * 0.15;
+                let tilt = 0.1 + (0.25 + layerIdx * 0.22) * bloomProgress;
+                for (let u = 0; u <= 1; u += 0.06) {
+                    for (let v = -1; v <= 1; v += 0.16) {
+                        let petalLen = (85 + layerIdx * 38) * bloomProgress;
+                        let petalWidth = Math.sin(Math.PI * u) * (35 + layerIdx * 14) * bloomProgress;
+                        let lx = u * petalLen;
+                        let ly = v * petalWidth;
+                        let lz = Math.sin(u * Math.PI) * 20 * tilt - (v * v) * 8;
+                        let rx = lx * Math.cos(phi) - ly * Math.sin(phi);
+                        let ry = lx * Math.sin(phi) + ly * Math.cos(phi);
+                        let rz = lz + layerIdx * 10;
+                        let scale = 300 / (300 + rz);
+                        let x = width / 2 + rx * scale;
+                        let y = (height / 2 - 45) + ry * scale;
+                        let isCenter = u < 0.22 && layerIdx === 0;
+                        let shade = 0.5 + 0.5 * Math.sin(u * Math.PI) - Math.abs(v) * 0.3;
+                        points.push({ x, y, z: rz, isCenter, shade: Math.max(0.2, Math.min(1, shade)), charIdx: Math.floor(Math.abs(rx + ry) / 8) % WORD.length });
+                    }
+                }
+            }
+        });
+        return points.sort((a, b) => b.z - a.z);
+    }
+
+    function render() {
+        let now = performance.now();
+        let t = ((now - startTime) / 1000) % 14;
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.35)';
+        ctx.fillRect(0, 0, width, height);
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'center';
+
+        if (t < 9.5) {
+            particles = new Array();
+            let bloom = t < 3.5 ? easeOutCubic(t / 3.5) : 1 + Math.sin((t - 3.5) * 2) * 0.03;
+            let pts = generateFlowerPoints(bloom);
+            pts.forEach(p => {
+                if (p.isCenter) {
+                    ctx.fillStyle = `rgba(255, 220, 80, ${p.shade})`;
+                    ctx.shadowColor = '#ffaa00'; ctx.shadowBlur = 8;
+                } else {
+                    ctx.fillStyle = `rgb(${Math.floor(255 * p.shade)}, ${Math.floor(65 * p.shade)}, ${Math.floor(145 * p.shade)})`;
+                    ctx.shadowColor = '#ff2a85'; ctx.shadowBlur = 4;
+                }
+                ctx.fillText(WORD.charAt(p.charIdx), p.x, p.y);
+            });
+            ctx.shadowBlur = 0;
+            if (t > 9.3 && particles.length === 0) {
+                particles = pts.map(p => ({ ...p, vx: (Math.random() - 0.3) * 3.5, vy: (Math.random() - 0.6) * 3.5, alpha: 1 }));
+            }
+        } else {
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.alpha -= 0.008;
+                if (p.alpha > 0) {
+                    ctx.fillStyle = p.isCenter ? `rgba(255, 220, 80, ${p.alpha})` : `rgba(255, 80, 150, ${p.alpha})`;
+                    ctx.fillText(WORD.charAt(p.charIdx), p.x, p.y);
+                }
+            });
+        }
+        requestAnimationFrame(render);
+    }
+
+    const fakeCodeLines = new Array(
+        `<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):`,
+        `    k, length = LAYERS[layer]`,
+        `    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>`,
+        `    tilt = mix(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, ease(bloom))`,
+        `    width = length * math.sin(math.pi * u) ** <span class="num">0.75</span>`,
+        `<span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):`,
+        `    diffuse = max(<span class="num">0.0</span>, dot(normal, light))`,
+        `    <span class="kw">return</span> <span class="num">0.18</span> + <span class="num">0.78</span> * diffuse + rim`,
+        `<span class="kw">def</span> <span class="fn">render</span>(screen, t):`,
+        `    bloom = ease((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)`,
+        `    ch = WORD[(x + y * <span class="num">3</span>) % len(WORD)]`,
+        `    screen.put(x, y, ch, pink(shade(n)))`,
+        `<span class="kw">def</span> <span class="fn">main</span>():`,
+        `    screen = Screen(title=<span class="str">"для тебя:"</span>)`,
+        `    <span class="kw">while</span> screen.open:`
+    );
+    let lineOffset = 0;
+    setInterval(() => {
+        let visible = new Array();
+        for (let i = 0; i < 5; i++) visible.push(fakeCodeLines[(lineOffset + i) % fakeCodeLines.length]);
+        document.getElementById('codeBox').innerHTML = visible.join('\n');
+        lineOffset++;
+    }, 650);
+    render();
+</script>
+</body>
+</html>
 
