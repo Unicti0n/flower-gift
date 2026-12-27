@@ -70,7 +70,6 @@
         return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
     }
 
-    // Генерация координат для фразы "я тебя люблю" из пикселей скрытого холста
     function getTextTargets(count) {
         const offCanvas = document.createElement('canvas');
         const offCtx = offCanvas.getContext('2d');
@@ -113,7 +112,6 @@
         return targets;
     }
 
-    // Построение частиц розы и их целевых точек в тексте
     function initParticles() {
         const rawPoints = new Array();
         LAYERS.forEach((k, layerIdx) => {
@@ -177,11 +175,6 @@
 
     function render() {
         let now = performance.now();
-        // Полный цикл: 13 секунд
-        // 0..4с: роза дышит
-        // 4..6.5с: вылет в надпись "я тебя люблю"
-        // 6.5..10.5с: надпись светится
-        // 10.5..13с: возврат обратно в розу
         let t = ((now - startTime) / 1000) % 13;
 
         ctx.fillStyle = 'rgba(5, 5, 5, 0.55)';
@@ -189,7 +182,7 @@
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
 
-        let morph = 0; // 0 = роза, 1 = фраза
+        let morph = 0;
         let pulse = 1;
 
         if (t < 4.0) {
@@ -208,19 +201,16 @@
         const cy = height / 2 - 45;
 
         particles.forEach(p => {
-            // Применяем лёгкое дыхание относительно центра
             let curFx = cx + (p.fx - cx) * (morph === 0 ? pulse : 1);
             let curFy = cy + (p.fy - cy) * (morph === 0 ? pulse : 1);
             let curTx = cx + (p.tx - cx) * (morph === 1 ? pulse : 1);
             let curTy = cy + (p.ty - cy) * (morph === 1 ? pulse : 1);
 
-            // Плавный полёт по дуге во время перехода
             let arc = Math.sin(morph * Math.PI) * p.arcOffset;
             let x = curFx + (curTx - curFx) * morph + arc * 0.5;
             let y = curFy + (curTy - curFy) * morph - Math.abs(arc) * 0.6;
 
             if (morph > 0.6) {
-                // В фазе текста все буквы ярко-розовые с неоновым оттенком
                 let glow = 0.75 + 0.25 * p.shade;
                 ctx.fillStyle = `rgba(255, ${Math.floor(80 * glow)}, ${Math.floor(165 * glow)}, 0.95)`;
             } else if (p.isCenter) {
@@ -250,3 +240,12 @@
     let lineOffset = 0;
     setInterval(() => {
         let visible = new Array();
+        for (let i = 0; i < 5; i++) visible.push(fakeCodeLines[(lineOffset + i) % fakeCodeLines.length]);
+        document.getElementById('codeBox').innerHTML = visible.join('\n');
+        lineOffset++;
+    }, 650);
+
+    render();
+</script>
+</body>
+</html>
