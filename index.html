@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>для тебя 🌸</title>
+    <title>для тебя 🌹</title>
     <script src="https://telegram.org"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,7 +48,7 @@
 <div class="code-window">
     <div class="window-header">
         <div class="dots"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div>
-        <span>bloom.py — morph()</span>
+        <span>rose_3d.py — morph()</span>
     </div>
     <div class="code-content" id="codeBox"></div>
 </div>
@@ -62,7 +62,7 @@
     let width = 0, height = 0;
 
     const WORD = "я тебя люблю ";
-    const LAYERS = new Array(5, 8, 12);
+    const LAYERS = new Array(3, 4, 5, 6, 7, 8);
     let particles = new Array();
     let startTime = performance.now();
 
@@ -114,37 +114,57 @@
 
     function initParticles() {
         const rawPoints = new Array();
+        const totalLayers = LAYERS.length;
+
         LAYERS.forEach((k, layerIdx) => {
+            const layerRatio = layerIdx / (totalLayers - 1);
             for (let i = 0; i < k; i++) {
-                let phi = (2 * Math.PI * i / k) + layerIdx * 0.15;
-                let tilt = 0.35 + layerIdx * 0.22;
-                for (let u = 0; u <= 1; u += 0.065) {
-                    for (let v = -1; v <= 1; v += 0.17) {
-                        let petalLen = 85 + layerIdx * 38;
-                        let petalWidth = Math.sin(Math.PI * u) * (35 + layerIdx * 14);
-                        let lx = u * petalLen;
-                        let ly = v * petalWidth;
-                        let lz = Math.sin(u * Math.PI) * 20 * tilt - (v * v) * 8;
+                let phi = (2 * Math.PI * i / k) + layerIdx * 1.15;
+
+                for (let u = 0.05; u <= 1.0; u += 0.065) {
+                    for (let v = -1.0; v <= 1.0; v += 0.16) {
+                        let widthProfile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.72)), 0.85);
+                        let edgeNotch = 1.0 - 0.12 * Math.pow(u, 3) * (1.0 - v * v);
+                        let petalHeight = (65 + layerRatio * 75) * edgeNotch;
+                        let petalHalfWidth = (22 + layerRatio * 48) * widthProfile;
+
+                        let cupAngle = v * (1.25 - layerRatio * 0.45);
+                        let baseRadius = 10 + layerRatio * 34 + Math.sin(u * Math.PI * 0.85) * (18 + layerRatio * 38);
+
+                        let curlOut = Math.pow(Math.max(0, u - 0.55) / 0.45, 2) * (6 + layerRatio * 24) * (1.0 - 0.35 * v * v);
+                        let r = baseRadius + curlOut;
+
+                        let lx = r * Math.cos(cupAngle);
+                        let ly = r * Math.sin(cupAngle);
+                        let lz = (u - 0.45) * petalHeight - layerRatio * 14;
 
                         let rx = lx * Math.cos(phi) - ly * Math.sin(phi);
                         let ry = lx * Math.sin(phi) + ly * Math.cos(phi);
-                        let rz = lz + layerIdx * 10;
+                        let rz = lz;
 
-                        let scale = 300 / (300 + rz);
+                        let tiltAngle = 0.38;
+                        let ty3d = ry * Math.cos(tiltAngle) - rz * Math.sin(tiltAngle);
+                        let tz3d = ry * Math.sin(tiltAngle) + rz * Math.cos(tiltAngle);
+
+                        let scale = 340 / (340 + tz3d);
                         let fx = width / 2 + rx * scale;
-                        let fy = (height / 2 - 45) + ry * scale;
+                        let fy = (height / 2 - 42) + ty3d * scale;
 
-                        let isCenter = u < 0.22 && layerIdx === 0;
-                        let shade = 0.5 + 0.5 * Math.sin(u * Math.PI) - Math.abs(v) * 0.3;
+                        let depthShade = 0.28 + 0.52 * u + 0.20 * layerRatio;
+                        let rimLight = Math.pow(u, 2.2) * 0.35 + Math.abs(v) * 0.12;
+                        let shade = Math.max(0.22, Math.min(1.0, depthShade + rimLight));
+                        let isCore = layerIdx === 0 && u > 0.75;
 
                         rawPoints.push({
                             fx: fx,
                             fy: fy,
-                            z: rz,
-                            isCenter: isCenter,
-                            shade: Math.max(0.3, Math.min(1, shade)),
-                            charIdx: Math.floor(Math.abs(rx + ry) / 8) % WORD.length,
-                            arcOffset: (Math.random() - 0.5) * 90
+                            z: tz3d,
+                            isCore: isCore,
+                            shade: shade,
+                            layerRatio: layerRatio,
+                            u: u,
+                            charIdx: Math.floor(Math.abs(rx + ty3d + u * 20) / 7) % WORD.length,
+                            arcOffset: (Math.random() - 0.5) * 95
                         });
                     }
                 }
@@ -177,28 +197,28 @@
         let now = performance.now();
         let t = ((now - startTime) / 1000) % 13;
 
-        ctx.fillStyle = 'rgba(5, 5, 5, 0.55)';
+        ctx.fillStyle = 'rgba(5, 5, 5, 0.58)';
         ctx.fillRect(0, 0, width, height);
-        ctx.font = 'bold 10px monospace';
+        ctx.font = 'bold 9px monospace';
         ctx.textAlign = 'center';
 
         let morph = 0;
         let pulse = 1;
 
-        if (t < 4.0) {
+        if (t < 4.2) {
             morph = 0;
-            pulse = 1 + Math.sin(t * 2.5) * 0.035;
-        } else if (t < 6.5) {
-            morph = easeInOutCubic((t - 4.0) / 2.5);
+            pulse = 1 + Math.sin(t * 2.4) * 0.03;
+        } else if (t < 6.7) {
+            morph = easeInOutCubic((t - 4.2) / 2.5);
         } else if (t < 10.5) {
             morph = 1;
-            pulse = 1 + Math.sin((t - 6.5) * 3) * 0.025;
+            pulse = 1 + Math.sin((t - 6.7) * 3) * 0.025;
         } else {
             morph = 1 - easeInOutCubic((t - 10.5) / 2.5);
         }
 
         const cx = width / 2;
-        const cy = height / 2 - 45;
+        const cy = height / 2 - 42;
 
         particles.forEach(p => {
             let curFx = cx + (p.fx - cx) * (morph === 0 ? pulse : 1);
@@ -211,12 +231,15 @@
             let y = curFy + (curTy - curFy) * morph - Math.abs(arc) * 0.6;
 
             if (morph > 0.6) {
-                let glow = 0.75 + 0.25 * p.shade;
-                ctx.fillStyle = `rgba(255, ${Math.floor(80 * glow)}, ${Math.floor(165 * glow)}, 0.95)`;
-            } else if (p.isCenter) {
-                ctx.fillStyle = `rgba(255, 225, 90, ${p.shade})`;
+                let glow = 0.78 + 0.22 * p.shade;
+                ctx.fillStyle = `rgba(255, ${Math.floor(75 * glow)}, ${Math.floor(155 * glow)}, 0.96)`;
+            } else if (p.isCore) {
+                ctx.fillStyle = `rgba(255, 215, 110, ${p.shade})`;
             } else {
-                ctx.fillStyle = `rgb(${Math.floor(255 * p.shade)}, ${Math.floor(75 * p.shade)}, ${Math.floor(155 * p.shade)})`;
+                let r = Math.floor(165 + 90 * p.shade);
+                let g = Math.floor(15 + 65 * Math.pow(p.shade, 1.5));
+                let b = Math.floor(55 + 95 * Math.pow(p.shade, 1.3));
+                ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
             }
 
             ctx.fillText(WORD.charAt(p.charIdx), Math.round(x), Math.round(y));
@@ -226,26 +249,26 @@
     }
 
     const fakeCodeLines = new Array(
-        `<span class="kw">def</span> <span class="fn">morph_to_text</span>(particles, phrase):`,
-        `    targets = scan_glyphs(<span class="str">"я тебя люблю"</span>)`,
-        `    <span class="kw">for</span> p, dst <span class="kw">in</span> zip(particles, targets):`,
-        `        p.pos = bezier(p.flower, dst, ease(t))`,
-        `<span class="kw">def</span> <span class="fn">bloom_rose</span>(layer, u, v):`,
-        `    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.15</span>`,
-        `    r = length * math.sin(math.pi * u)`,
-        `<span class="kw">def</span> <span class="fn">main</span>():`,
-        `    <span class="kw">while</span> canvas.active:`,
-        `        render_cycle(rose -> phrase -> rose)`
-    );
-    let lineOffset = 0;
-    setInterval(() => {
-        let visible = new Array();
-        for (let i = 0; i < 5; i++) visible.push(fakeCodeLines[(lineOffset + i) % fakeCodeLines.length]);
-        document.getElementById('codeBox').innerHTML = visible.join('\n');
-        lineOffset++;
-    }, 650);
+        `<span class="kw">def</span> <span class="fn">rose_petal</span>(layer, u, v):`,
+        `    cup = v * (<span class="num">1.25</span> - layer * <span class="num">0.45</span>)`,
+        `    curl = max(<span class="num">0</span>, u - <span class="num">0.55</span>) ** <span class="num">2</span> * <span class="num">24</span>`,
+`    <span class="kw">return</span> spiral_project(cup, curl, tilt=<span class="num">0.38</span>)`,
+`<span class="kw">def</span> <span class="fn">morph_to_text</span>(particles, phrase):`,
+`    targets = scan_glyphs(<span class="str">"я тебя люблю"</span>)`,
+`    <span class="kw">for</span> p, dst <span class="kw">in</span> zip(particles, targets):`,
+`        p.pos = bezier(p.rose, dst, ease(t))`,
+`<span class="kw">def</span> <span class="fn">main</span>():`,
+`    <span class="kw">while</span> canvas.active: render_rose()`
+);
+let lineOffset = 0;
+setInterval(() => {
+    let visible = new Array();
+    for (let i = 0; i < 5; i++) visible.push(fakeCodeLines[(lineOffset + i) % fakeCodeLines.length]);
+    document.getElementById('codeBox').innerHTML = visible.join('\n');
+    lineOffset++;
+}, 650);
 
-    render();
+render();
 </script>
 </body>
 </html>
