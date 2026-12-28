@@ -29,110 +29,51 @@ canvas{display:block;width:100%;height:100%}
 <script>
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}
 const c=document.getElementById('c'),ctx=c.getContext('2d');
-let W=0,H=0,particles=new Array(),t0=performance.now();
+let W=0,H=0,particles=[],t0=performance.now();
 const WORD="для:тебя*";
-const PHRASE_WORD="я тебя люблю ";
 
 function easeOutCubic(x){return 1-Math.pow(1-x,3);}
-function easeInOutQuart(x){return x<0.5?8*x*x*x*x:1-Math.pow(-2*x+2,4)/2;}
-
-function getPhraseTargets(count){
-  const oc=document.createElement('canvas'),ox=oc.getContext('2d');
-  oc.width=W;oc.height=H;
-  const fs=Math.max(46,Math.min(W*0.16,78));
-  ox.fillStyle='#ffffff';
-  ox.font=`900 ${fs}px sans-serif`;
-  ox.textAlign='center';
-  ox.textBaseline='middle';
-  const cy=H*0.44;
-  ox.fillText('я тебя',W/2,cy-fs*0.65);
-  ox.fillText('люблю',W/2,cy+fs*0.65);
-  const data=ox.getImageData(0,0,W,H).data;
-  const pixels=new Array();
-  const step=W<450?5:6;
-  for(let y=0;y<H;y+=step){
-    for(let x=0;x<W;x+=step){
-      if(data[(y*W+x)*4+3]>140)pixels.push({x:x,y:y});
-    }
-  }
-  const out=new Array();
-  if(pixels.length===0){
-    for(let i=0;i<count;i++)out.push({x:W/2,y:cy});
-    return out;
-  }
-  for(let i=0;i<count;i++){
-    out.push(pixels[Math.floor((i/count)*pixels.length)]);
-  }
-  return out;
-}
-  function buildRoseEngine(){
-  const cw=6.8,ch=10.8;
+function easeInOutCubic(x){return x<0.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;}
+function buildRose(){
+  const cw=7.0,ch=11.0;
   const cols=Math.floor(W/cw),rows=Math.floor((H-115)/ch);
   const zbuf=new Float32Array(cols*rows).fill(-1e9);
   const sbuf=new Float32Array(cols*rows).fill(0);
-  const cx=cols*0.5,cy=rows*0.48;
-  const R=Math.min(W,H-115)*0.41;
-
-  // Спиральная математическая модель розы (34 лепестка по золотому сечению)
-  const petals=34;
-  const lx=-0.45,ly=-0.70,lz=0.55;
+  const cx=cols*0.5,cy=rows*0.47;
+  const R=Math.min(W,H-115)*0.40;
+  const petals=28;
 
   for(let p=0;p<petals;p++){
-    const tPetal=p/(petals-1); // 0 - центр бутона, 1 - внешние лепестки
-    const goldenAngle=p*2.3999632;
-    const cosP=Math.cos(goldenAngle),sinP=Math.sin(goldenAngle);
+    const tp=p/(petals-1);
+    const phi=p*2.3999632;
+    for(let u=0;u<=1;u+=0.014){
+      for(let v=-1;v<=1;v+=0.02){
+        const wEnv=Math.sin(Math.PI*Math.pow(u,0.65))*(1.0-0.15*v*v);
+        const spread=(0.48+0.62*tp)*v*wEnv;
+        const pitch=0.16+Math.pow(tp,0.85)*1.05;
+        const len=R*(0.22+0.78*Math.pow(tp,0.75));
+        const rDist=u*len;
 
-    // Плотность сетки на каждый лепесток для идеальной гладкости нормалей
-    for(let u=0;u<=1;u+=0.012){
-      for(let v=-1;v<=1;v+=0.018){
-        // Профиль лепестка розы с характерной выемкой и заворотом края
-        const widthFactor=Math.sin(Math.PI*Math.pow(u,0.65))*(1.0-0.12*v*v);
-        const angleSpread=(0.45+0.65*tPetal)*v*widthFactor;
+        const cup=Math.sin(u*Math.PI)*R*0.14*(1.0-v*v)*(1.0-0.35*tp);
+        const curl=Math.pow(Math.max(0,u-0.65)/0.35,2.2)*R*0.16*(1.0-0.5*v*v)*tp;
+        const rad=rDist*Math.sin(pitch)+cup+curl;
+        const hz=rDist*Math.cos(pitch)-tp*R*0.22-curl*0.55;
 
-        // Раскрытие лепестка от вертикального центра к горизонтальному краю
-        const openPitch=0.18+Math.pow(tPetal,0.85)*1.08;
-        const petalLen=R*(0.24+0.76*Math.pow(tPetal,0.75));
-        const rDist=u*petalLen;
+        const th=phi+spread;
+        const x3=rad*Math.cos(th),y3=rad*Math.sin(th),z3=hz;
+        const tilt=0.45;
+        const py=y3*Math.cos(tilt)-z3*Math.sin(tilt);
+        const pz=y3*Math.sin(tilt)+z3*Math.cos(tilt);
 
-        // Изгиб чаши лепестка и отгиб верхнего кончика наружу
-        const cupDepth=Math.sin(u*Math.PI)*R*0.14*(1.0-v*v)*(1.0-0.4*tPetal);
-        const lipCurl=Math.pow(Math.max(0,u-0.68)/0.32,2.2)*R*0.16*(1.0-0.5*v*v)*tPetal;
-
-        const radial=rDist*Math.sin(openPitch)+cupDepth+lipCurl;
-        const heightZ=rDist*Math.cos(openPitch)-tPetal*R*0.22-lipCurl*0.6;
-
-        // Поворот по спирали Фибоначчи
-        const theta=goldenAngle+angleSpread;
-        const x3=radial*Math.cos(theta);
-        const y3=radial*Math.sin(theta);
-        const z3=heightZ;
-
-        // Наклон бутона к камере (вид сверху-спереди как на оригинале)
-        const tilt=0.44;
-        const projY=y3*Math.cos(tilt)-z3*Math.sin(tilt);
-        const projZ=y3*Math.sin(tilt)+z3*Math.cos(tilt);
-
-        const gx=Math.round(cx+x3/cw);
-        const gy=Math.round(cy+projY/ch);
-
+        const gx=Math.round(cx+x3/cw),gy=Math.round(cy+py/ch);
         if(gx>=0&&gx<cols&&gy>=0&&gy<rows){
           const idx=gy*cols+gx;
-          if(projZ>zbuf[idx]){
-            zbuf[idx]=projZ;
-
-            // Аналитическая нормаль поверхности лепестка для точного блика
-            let nx=Math.cos(theta)*Math.cos(openPitch)-v*Math.sin(theta)*0.5;
-            let ny=Math.sin(theta)*Math.cos(openPitch)+v*Math.cos(theta)*0.5;
-            let nz=Math.sin(openPitch)+0.35*(1.0-u);
-            const nLen=Math.hypot(nx,ny,nz)||1;
-            nx/=nLen;ny/=nLen;nz/=nLen;
-
-            const diffuse=Math.max(0,nx*lx+ny*ly+nz*lz);
-            const rim=Math.pow(1.0-Math.abs(ny),2.0)*0.35*Math.pow(u,1.2);
-            const tipHighlight=Math.pow(u,3.5)*0.36*(0.4+0.6*Math.abs(v));
-            const innerShadow=0.12+0.88*Math.pow(u,0.75)*(0.35+0.65*tPetal);
-
-            const shade=Math.min(1.0,(0.10+0.78*diffuse+rim+tipHighlight)*innerShadow);
+          if(pz>zbuf[idx]){
+            zbuf[idx]=pz;
+            // Чёткие тёмные складки между лепестками и яркая бело-розовая кромка
+            const edge=Math.pow(u,2.6)*0.65+Math.pow(Math.abs(v),2.2)*0.25;
+            const fold=Math.sin(u*Math.PI)*0.35*(0.4+0.6*tp);
+            const shade=Math.max(0.05,Math.min(1.0,(edge+fold)*(0.2+0.8*u)));
             sbuf[idx]=shade;
           }
         }
@@ -140,34 +81,23 @@ function getPhraseTargets(count){
     }
   }
 
-  const raw=new Array();
+  particles=[];
   for(let gy=0;gy<rows;gy++){
     for(let gx=0;gx<cols;gx++){
       const sh=sbuf[gy*cols+gx];
-      if(sh>0.04){
-        const fx=gx*cw+cw*0.5;
-        const fy=gy*ch+ch*0.5+8;
-        const dx=fx-W*0.5,dy=fy-(H*0.44);
-        const distNorm=Math.min(1,Math.hypot(dx,dy)/(R*1.05));
-        raw.push({
+      if(sh>0.06){
+        const fx=gx*cw+cw*0.5,fy=gy*ch+ch*0.5+8;
+        const ang=Math.atan2(fy-H*0.43,fx-W*0.5)+(Math.random()-0.5)*0.8;
+        const spd=80+Math.random()*220;
+        particles.push({
           fx:fx,fy:fy,sh:sh,
-          distNorm:distNorm,
-          ciRose:(gx+gy*3)%WORD.length,
-          ciPhrase:(gx+gy)%PHRASE_WORD.length,
-          arcX:(Math.random()-0.5)*140,
-          arcY:(Math.random()-0.5)*140,
-          inPhrase:Math.random()<0.34
+          ci:(gx+gy*3)%WORD.length,
+          vx:Math.cos(ang)*spd,
+          vy:Math.sin(ang)*spd-40
         });
       }
     }
   }
-
-  const targets=getPhraseTargets(raw.length);
-  particles=raw.map((p,i)=>({
-    ...p,
-    tx:targets[i].x,
-    ty:targets[i].y
-  }));
 }
 
 function resize(){
@@ -175,79 +105,103 @@ function resize(){
   W=window.innerWidth;H=window.innerHeight;
   c.width=W*dpr;c.height=H*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  buildRoseEngine();
+  buildRose();
 }
 window.addEventListener('resize',resize);resize();
 
 function render(){
-  const t=((performance.now()-t0)/1000)%14.5;
+  const t=((performance.now()-t0)/1000)%13.0;
   ctx.fillStyle='#030305';
   ctx.fillRect(0,0,W,H);
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
 
-  let bloom=1.0,morph=0.0,pulse=1.0;
-  if(t<2.4){
-    bloom=0.25+0.75*easeOutCubic(t/2.4);
-  }else if(t<5.8){
-    pulse=1.0+Math.sin((t-2.4)*2.2)*0.015;
-  }else if(t<8.2){
-    morph=easeInOutQuart((t-5.8)/2.4);
-  }else if(t<12.0){
-    morph=1.0;
-    pulse=1.0+Math.sin((t-8.2)*2.8)*0.018;
+  const cx=W*0.5,cy=H*0.43;
+  // Фазы цикла (13 сек):
+  // 0..2.2с: бутон распускается
+  // 2.2..5.5с: роза светится и дышит
+  // 5.5..7.2с: буквы розы разлетаются, проявляется неоновая фраза "Я тебя люблю"
+  // 7.2..11.0с: фраза красиво светится в окружении парящих искр
+  // 11.0..13.0с: буквы притягиваются обратно и собирают розу
+  let bloom=1.0,explode=0.0,textAlpha=0.0,pulse=1.0;
+
+  if(t<2.2){
+    bloom=0.2+0.8*easeOutCubic(t/2.2);
+  }else if(t<5.5){
+    pulse=1.0+Math.sin((t-2.2)*2.4)*0.015;
+  }else if(t<7.2){
+    const k=easeInOutCubic((t-5.5)/1.7);
+    explode=k;
+    textAlpha=Math.max(0,(k-0.25)/0.75);
+  }else if(t<11.0){
+    explode=1.0;
+    textAlpha=1.0;
+    pulse=1.0+Math.sin((t-7.2)*2.8)*0.025;
   }else{
-    morph=1.0-easeInOutQuart((t-12.0)/2.5);
+    const k=easeInOutCubic((t-11.0)/2.0);
+    explode=1.0-k;
+    textAlpha=Math.max(0,1.0-k*1.6);
   }
 
-  const cx=W*0.5,cy=H*0.44;
-  ctx.font=morph>0.65?'bold 8.5px monospace':'bold 9px "Courier New",monospace';
+  // 1. Отрисовка ASCII-розы и разлетающихся из неё символов
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.font='bold 9px "Courier New",monospace';
 
   for(let i=0;i<particles.length;i++){
     const pt=particles[i];
-    if(morph>0.82&&!pt.inPhrase)continue;
+    const rScale=explode===0?bloom*pulse:1.0;
+    const bx=cx+(pt.fx-cx)*rScale;
+    const by=cy+(pt.fy-cy)*rScale;
 
-    const rScale=morph===0?bloom*pulse:1.0;
-    const curFx=cx+(pt.fx-cx)*rScale;
-    const curFy=cy+(pt.fy-cy)*rScale;
+    const x=bx+pt.vx*explode;
+    const y=by+pt.vy*explode+Math.sin(t*3+i)*6*explode;
 
-    const pScale=morph===1?pulse:1.0;
-    const curTx=cx+(pt.tx-cx)*pScale;
-    const curTy=cy+(pt.ty-cy)*pScale;
+    const fade=explode>0?(1.0-explode*0.72):1.0;
+    const s=pt.sh*(0.65+0.35*bloom)*fade;
+    if(s<0.04)continue;
 
-    const arc=Math.sin(morph*Math.PI);
-    const x=curFx+(curTx-curFx)*morph+pt.arcX*arc;
-    const y=curFy+(curTy-curFy)*morph+pt.arcY*arc;
-
-    if(morph>0.65){
-      const alpha=morph>0.82?0.95:0.45;
-      ctx.fillStyle=`rgba(255,95,180,${alpha})`;
-      ctx.fillText(PHRASE_WORD.charAt(pt.ciPhrase),Math.round(x),Math.round(y));
-    }else{
-      const s=pt.sh*(0.65+0.35*bloom);
-      const r=Math.min(255,Math.floor(38+217*Math.pow(s,0.72)));
-      const g=Math.min(255,Math.floor(Math.pow(s,2.35)*245));
-      const b=Math.min(255,Math.floor(18+Math.pow(s,1.45)*232));
-      ctx.fillStyle=`rgb(${r},${g},${b})`;
-      ctx.fillText(WORD.charAt(pt.ciRose),Math.round(x),Math.round(y));
-    }
+    const r=Math.min(255,Math.floor(42+213*Math.pow(s,0.7)));
+    const g=Math.min(255,Math.floor(Math.pow(s,2.2)*240));
+    const b=Math.min(255,Math.floor(20+Math.pow(s,1.4)*230));
+    ctx.fillStyle=`rgb(${r},${g},${b})`;
+    ctx.fillText(WORD.charAt(pt.ci),Math.round(x),Math.round(y));
   }
+
+  // 2. Отрисовка чёткой, светящейся фразы "Я тебя люблю" поверх парящих частиц
+  if(textAlpha>0.01){
+    ctx.save();
+    const fs=Math.max(30,Math.min(W*0.095,52));
+    ctx.font=`bold ${fs}px sans-serif`;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+
+    const scaleText=0.88+0.12*textAlpha*(explode===1?pulse:1);
+    ctx.translate(cx,cy);
+    ctx.scale(scaleText,scaleText);
+
+    ctx.shadowColor=`rgba(255,45,140,${textAlpha*0.95})`;
+    ctx.shadowBlur=22;
+    ctx.fillStyle=`rgba(255,235,245,${textAlpha})`;
+    ctx.fillText('Я тебя люблю',0,-fs*0.65);
+    ctx.fillText('❤️',0,fs*0.75);
+    ctx.restore();
+  }
+
   requestAnimationFrame(render);
 }
 
-const codeLines=new Array(
+const codeLines=[
   `<span class="ln">14</span><span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):`,
   `<span class="ln">15</span>    diffuse = max(<span class="num">0.0</span>, dot(normal, light))`,
   `<span class="ln">16</span>    rim = (<span class="num">1</span> - abs(normal.y)) ** <span class="num">2</span> * <span class="num">0.35</span>`,
   `<span class="ln">17</span>    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim`,
   `<span class="ln">18</span>`,
   `<span class="ln">19</span><span class="kw">def</span> <span class="fn">render</span>(screen, t):`,
-  `<span class="ln">20</span>    ch = WORD[(x + y * <span class="num">3</span>) % len(WORD)]`,
+  `<span class="ln">20</span>    emit_phrase(<span class="str">"Я тебя люблю"</span>)`,
   `<span class="ln">21</span>    screen.put(x, y, ch, pink(shade(n)))`
-);
+];
 let lineIdx=0;
 setInterval(()=>{
-  const visible=new Array();
+  const visible=[];
   for(let i=0;i<5;i++)visible.push(codeLines[(lineIdx+i)%codeLines.length]);
   document.getElementById('box').innerHTML=visible.join('\n');
   lineIdx++;
