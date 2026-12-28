@@ -3,42 +3,44 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>для тебя 🌹</title>
+<title>для тебя: 🌹</title>
 <script src="https://telegram.org"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:#050505;color:#fff;font-family:monospace;overflow:hidden;height:100vh;user-select:none}
+body{background:#040406;color:#fff;font-family:'Courier New',Courier,monospace;overflow:hidden;height:100vh;user-select:none}
 canvas{display:block;width:100%;height:100%}
-.win{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:rgba(22,22,26,.9);border:1px solid #333;border-radius:12px;padding:10px 14px;backdrop-filter:blur(8px)}
-.hdr{display:flex;align-items:center;margin-bottom:8px;font-size:12px;color:#888}
-.dots{display:flex;gap:6px;margin-right:12px}
-.dot{width:10px;height:10px;border-radius:50%}
+.win{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:rgba(20,20,24,.94);border:1px solid #2e2e36;border-radius:14px;padding:12px 16px;box-shadow:0 12px 32px rgba(0,0,0,.85)}
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;color:#8e8e98}
+.hdr-l{display:flex;align-items:center}
+.dots{display:flex;gap:7px;margin-right:14px}
+.dot{width:11px;height:11px;border-radius:50%}
 .r{background:#ff5f56}.y{background:#ffbd2e}.g{background:#27c93f}
-.code{font-size:11px;line-height:1.4;color:#d4d4d4;white-space:pre;overflow:hidden;height:75px}
+.code{font-size:11.5px;line-height:1.5;color:#d4d4d8;white-space:pre;overflow:hidden;height:86px}
+.ln{color:#52525b;display:inline-block;width:24px}
 .kw{color:#ff79c6}.fn{color:#50fa7b}.num{color:#bd93f9}.str{color:#f1fa8c}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="win">
-<div class="hdr"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>rose_3d.py — rotate()</span></div>
+<div class="hdr"><div class="hdr-l"><div class="dots"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span>bloom.py — main()</span></div><span>✕</span></div>
 <div class="code" id="box"></div>
 </div>
 <script>
 if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}
 const c=document.getElementById('c'),ctx=c.getContext('2d');
 let W=0,H=0,pts=new Array(),t0=performance.now();
-const WORD="я тебя люблю ",LAYERS=new Array(3,4,5,6,7);
+const WORD="для:тебя*";
 const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 
 function getTargets(n){
   const oc=document.createElement('canvas'),ox=oc.getContext('2d');
   oc.width=W;oc.height=H;
-  const fs=Math.max(46,Math.min(W*.16,80));
+  const fs=Math.max(44,Math.min(W*.15,76));
   ox.fillStyle='#fff';ox.font=`bold ${fs}px sans-serif`;ox.textAlign='center';ox.textBaseline='middle';
   const cy=H/2-55;
-  ox.fillText('я тебя',W/2,cy-fs*.68);
-  ox.fillText('люблю',W/2,cy+fs*.68);
+  ox.fillText('я тебя',W/2,cy-fs*.66);
+  ox.fillText('люблю',W/2,cy+fs*.66);
   const d=ox.getImageData(0,0,W,H).data,px=new Array(),st=W<450?5:6;
   for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st)if(d[(y*W+x)*4+3]>140)px.push({x,y});
   const res=new Array();
@@ -47,34 +49,80 @@ function getTargets(n){
   return res;
 }
 
-function init(){
-  const raw=new Array(),tot=LAYERS.length;
-  // Строим 3D-бутон розы в пространстве (X, Y — горизонталь, Z — высота вверх)
-  LAYERS.forEach((k,li)=>{
-    const lr=li/(tot-1);
-    for(let i=0;i<k;i++){
-      let phi=(2*Math.PI*i/k)+li*1.25;
-      for(let u=.05;u<=1;u+=.08)for(let v=-1;v<=1;v+=.22){
-        let notch=1-.15*Math.pow(u,3)*(1-v*v);
-        let h=(75+lr*65)*notch;
-        let cup=v*(1.35-lr*.45);
-        // Бокал бутона: узкий снизу, расширяется в середине, лепестки отгибаются сверху
-        let belly=Math.sin(u*Math.PI*.82)*(22+lr*36);
-        let curl=Math.pow(Math.max(0,u-.58)/.42,2)*(8+lr*26)*(1-.3*v*v);
-        let r=8+lr*24+belly+curl;
-        let lx=r*Math.cos(cup),ly=r*Math.sin(cup);
-        let z3=(u-.42)*h-lr*12;
-        let x3=lx*Math.cos(phi)-ly*Math.sin(phi);
-        let y3=lx*Math.sin(phi)+ly*Math.cos(phi);
-        let sh=Math.max(.25,Math.min(1,.25+.55*u+.2*lr+Math.pow(u,2)*0.3));
-        raw.push({x3,y3,z3,type:'petal',sh,ci:Math.floor(Math.abs(x3+z3)/7)%WORD.length,arc:(Math.random()-.5)*95,show:Math.random()<.45});
+// Генерация ASCII-сетки розы с Z-буфером и расчётом освещения как на скриншоте
+function buildAsciiRose(){
+  const cw=7.2,ch=11.5;
+  const cols=Math.floor(W/cw),rows=Math.floor((H-120)/ch);
+  const zbuf=new Float32Array(cols*rows).fill(-1e9);
+  const lbuf=new Float32Array(cols*rows).fill(0);
+  const cx=cols/2,cy=rows*0.48;
+  const scale=Math.min(W,H-120)*0.0033;
+
+  // Строим 26 спиральных лепестков от плотного бутона в центре к раскрытым внешним
+  const totalPetals=26;
+  const lx=-0.45,ly=-0.70,lz=0.55; // Вектор света сверху-слева
+
+  for(let p=0;p<totalPetals;p++){
+    const pr=p/(totalPetals-1); // 0 = центр бутона, 1 = крайние лепестки
+    const phi=p*2.39996; // Золотой угол спирали розы
+    const cP=Math.cos(phi),sP=Math.sin(phi);
+    const openAngle=0.22+pr*0.92; // Раскрытие лепестка от центра к краям
+    const pLen=(22+pr*64)*scale;
+    const pWid=(16+pr*46)*scale;
+
+    for(let u=0;u<=1;u+=0.016){
+      for(let v=-1;v<=1;v+=0.025){
+        // Форма лепестка розы с округлым верхним краем и лёгкой волной
+        const wEnv=Math.sin(Math.PI*Math.pow(u,0.68));
+        const curl=Math.pow(Math.max(0,u-0.6)/0.4,2)*12*scale*(1-0.4*v*v);
+        const cup=(1-v*v)*(10+pr*14)*scale*Math.sin(u*Math.PI);
+
+        // Локальные 3D координаты точки на лепестке
+        let x0=(u*pLen)*Math.sin(openAngle)+(cup+curl)*Math.cos(openAngle);
+        let y0=v*pWid*wEnv;
+        let z0=(u*pLen)*Math.cos(openAngle)-(cup+curl)*Math.sin(openAngle)-pr*18*scale;
+
+        // Поворот вокруг оси бутона и небольшой наклон к зрителю
+        let rx=x0*cP-y0*sP;
+        let ry=x0*sP+y0*cP;
+        let tilt=0.48;
+        let py=ry*Math.cos(tilt)-z0*Math.sin(tilt);
+        let pz=ry*Math.sin(tilt)+z0*Math.cos(tilt);
+
+        let gx=Math.round(cx+rx/cw);
+        let gy=Math.round(cy+py/ch);
+        if(gx>=0&&gx<cols&&gy>=0&&gy<rows){
+          let idx=gy*cols+gx;
+          if(pz>zbuf[idx]){
+            zbuf[idx]=pz;
+            // Расчёт нормали и блика по формуле из окна кода: diffuse + rim
+            let nx=(rx/(pLen+1))*0.6+cP*0.4*u;
+            let ny=(py/(pLen+1))*0.6+sP*0.4*u;
+            let nz=0.65;
+            let lenN=Math.hypot(nx,ny,nz)||1;
+            nx/=lenN;ny/=lenN;nz/=lenN;
+            let diffuse=Math.max(0,nx*lx+ny*ly+nz*lz);
+            let rim=Math.pow(1-Math.abs(ny),2)*0.38*Math.pow(u,1.4);
+            let edgeGlow=Math.pow(u,3.2)*0.32*(0.5+0.5*Math.abs(v));
+            let shade=Math.min(1,0.08+0.78*diffuse+rim+edgeGlow);
+            lbuf[idx]=shade;
+          }
+        }
       }
     }
-  });
-  // Добавляем стебель и чашелистики снизу
-  for(let s=0;s<45;s++){
-    let u=s/45,ang=u*12,rad=3.5;
-    raw.push({x3:Math.cos(ang)*rad,y3:Math.sin(ang)*rad,z3:-42-u*85,type:'stem',sh:.65+.35*(1-u),ci:s%WORD.length,arc:(Math.random()-.5)*60,show:false});
+  }
+
+  const raw=new Array();
+  for(let gy=0;gy<rows;gy++){
+    for(let gx=0;gx<cols;gx++){
+      let sh=lbuf[gy*cols+gx];
+      if(sh>0.07){
+        let fx=gx*cw+cw/2;
+        let fy=gy*ch+ch/2+10;
+        let ci=(gx+gy*3)%WORD.length;
+        raw.push({fx,fy,sh,ci,arc:(Math.random()-.5)*90,show:Math.random()<.42});
+      }
+    }
   }
   const trg=getTargets(raw.length);
   pts=raw.map((p,i)=>({...p,tx:trg[i].x,ty:trg[i].y}));
@@ -85,73 +133,54 @@ function resize(){
   W=window.innerWidth;H=window.innerHeight;
   c.width=W*dpr;c.height=H*dpr;
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  init();
+  buildAsciiRose();
 }
 window.addEventListener('resize',resize);resize();
 
 function render(){
-  let now=performance.now(),sec=(now-t0)/1000,t=sec%13;
-  ctx.fillStyle='#050505';ctx.fillRect(0,0,W,H);
-  ctx.textAlign='center';
+  let t=((performance.now()-t0)/1000)%13;
+  ctx.fillStyle='#040406';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';ctx.textBaseline='middle';
   let m=0,p=1;
-  if(t<4.5){m=0;p=1+Math.sin(t*2.2)*.025;}
+  if(t<4.5){m=0;p=1+Math.sin(t*2.2)*.015;}
   else if(t<6.8)m=ease((t-4.5)/2.3);
-  else if(t<10.5){m=1;p=1+Math.sin((t-6.8)*3)*.02;}
+  else if(t<10.5){m=1;p=1+Math.sin((t-6.8)*3)*.018;}
   else m=1-ease((t-10.5)/2.5);
 
-  const cx=W/2,cy=H/2-45;
-  // Плавное 3D-вращение розы вокруг вертикальной оси + наклон камеры на 25°
-  const rotY=sec*0.85,tiltX=0.42;
-  const cosR=Math.cos(rotY),sinR=Math.sin(rotY);
-  const cosT=Math.cos(tiltX),sinT=Math.sin(tiltX);
+  const cx=W/2,cy=H/2-55;
+  ctx.font=m>.6?'bold 8px monospace':'bold 9.5px "Courier New",monospace';
 
-  const frame=new Array();
   pts.forEach(pt=>{
     if(m>.75&&!pt.show)return;
-    // 3D-поворот вокруг оси бутона
-    let rx=pt.x3*cosR-pt.y3*sinR;
-    let ry=pt.x3*sinR+pt.y3*cosR;
-    let rz=pt.z3;
-    // Наклон камеры (вид сбоку-сверху)
-    let cy3=ry*cosT-rz*sinT;
-    let cz3=ry*sinT+rz*cosT;
-    let sc=360/(360+cy3);
-    let fx=cx+rx*sc*(m===0?p:1);
-    let fy=cy-cz3*sc*(m===0?p:1);
-
+    let cfx=cx+(pt.fx-cx)*(m===0?p:1),cfy=cy+(pt.fy-cy)*(m===0?p:1);
     let ctx_=cx+(pt.tx-cx)*(m===1?p:1),cty_=cy+(pt.ty-cy)*(m===1?p:1);
     let arc=Math.sin(m*Math.PI)*pt.arc;
-    let x=fx+(ctx_-fx)*m+arc*.5,y=fy+(cty_-fy)*m-Math.abs(arc)*.6;
-    // Затемнение задней стороны бутона для объёма
-    let depthLight=Math.max(.35,Math.min(1.15,1-cy3/140));
-    frame.push({x,y,z:cy3,pt,light:pt.sh*depthLight});
-  });
+    let x=cfx+(ctx_-cfx)*m+arc*.45,y=cfy+(cty_-cfy)*m-Math.abs(arc)*.55;
 
-  // Сортировка по глубине (Z-буфер): дальние лепестки рисуются первыми, ближние перекрывают их
-  frame.sort((a,b)=>b.z-a.z);
-  ctx.font=m>.6?'bold 8px monospace':'bold 9px monospace';
-
-  frame.forEach(f=>{
-    const pt=f.pt,l=Math.min(1,f.light);
     if(m>.6){
       ctx.fillStyle='rgba(255,95,175,0.95)';
-    }else if(pt.type==='stem'){
-      ctx.fillStyle=`rgb(${Math.floor(40*l)},${Math.floor(195*l)},${Math.floor(95*l)})`;
     }else{
-      ctx.fillStyle=`rgb(${Math.floor(180+75*l)},${Math.floor(20+70*Math.pow(l,1.4))},${Math.floor(65+95*Math.pow(l,1.2))})`;
+      // Палитра точь-в-точь как на скриншоте: от тёмно-бордового в глубине до бело-розового на краях
+      let s=pt.sh;
+      let r=Math.floor(45+210*Math.pow(s,0.75));
+      let g=Math.floor(Math.pow(s,2.4)*235);
+      let b=Math.floor(20+Math.pow(s,1.5)*225);
+      ctx.fillStyle=`rgb(${r},${g},${b})`;
     }
-    ctx.fillText(WORD.charAt(pt.ci),Math.round(f.x),Math.round(f.y));
+    ctx.fillText(WORD.charAt(pt.ci),Math.round(x),Math.round(y));
   });
   requestAnimationFrame(render);
 }
 
 const lines=new Array(
-  `<span class="kw">def</span> <span class="fn">project_3d</span>(x, y, z, rot):`,
-  `    rx = x*cos(rot) - y*sin(rot)`,
-  `    <span class="kw">return</span> perspective(rx, z, tilt=<span class="num">0.42</span>)`,
-  `<span class="kw">def</span> <span class="fn">morph_text</span>(pts):`,
-  `    <span class="kw">return</span> scan(<span class="str">"я тебя люблю"</span>)`,
-  `<span class="kw">while</span> <span class="num">1</span>: render_3d_rose()`
+  `<span class="ln">14</span><span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):`,
+  `<span class="ln">15</span>    diffuse = max(<span class="num">0.0</span>, dot(normal, light))`,
+  `<span class="ln">16</span>    rim = (<span class="num">1</span> - abs(normal.y)) ** <span class="num">2</span> * <span class="num">0.35</span>`,
+  `<span class="ln">17</span>    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim`,
+  `<span class="ln">18</span>`,
+  `<span class="ln">19</span><span class="kw">def</span> <span class="fn">render</span>(screen, t):`,
+  `<span class="ln">20</span>    ch = WORD[(x + y * <span class="num">3</span>) % len(WORD)]`,
+  `<span class="ln">21</span>    screen.put(x, y, ch, pink(shade(n)))`
 );
 let off=0;
 setInterval(()=>{
@@ -159,7 +188,7 @@ setInterval(()=>{
   for(let i=0;i<5;i++)v.push(lines[(off+i)%lines.length]);
   document.getElementById('box').innerHTML=v.join('\n');
   off++;
-},650);
+},750);
 render();
 </script>
 </body>
